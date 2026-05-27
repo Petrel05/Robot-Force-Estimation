@@ -2,7 +2,7 @@ PWD /Users/apple/Desktop/code/python/robot3
 INPUT /usr/local/texlive/2024/texmf.cnf
 INPUT /usr/local/texlive/2024/texmf-dist/web2c/texmf.cnf
 INPUT /usr/local/texlive/2024/texmf-var/web2c/xetex/xelatex.fmt
-INPUT task1_report.tex
+INPUT /Users/apple/Desktop/code/python/robot3/task1_report.tex
 OUTPUT task1_report.log
 INPUT /usr/local/texlive/2024/texmf-dist/tex/latex/ctex/ctexart.cls
 INPUT /usr/local/texlive/2024/texmf-dist/tex/latex/ctex/ctexart.cls

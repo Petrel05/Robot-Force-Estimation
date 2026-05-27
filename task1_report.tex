@@ -18,8 +18,8 @@
 }
 \setlist{itemsep=0.2em,topsep=0.4em}
 
-\title{\bfseries 三自由度平面机械臂末端外力估计算法设计与仿真}
-\author{ }
+\title{\bfseries 三自由度平面机械臂末端外力估计}
+\author{ 2023011007 冯海燕 }
 \date{\today}
 
 \begin{document}
@@ -44,7 +44,7 @@
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.58\textwidth]{taskfigure.png}
-  \caption{题目给定的三自由度平面机械臂示意图。本文仅处理红色箭头 $F_e$ 作用于末端的情况。}
+  \caption{给定的三自由度平面机械臂示意图。本文仅处理红色箭头 $F_e$ 作用于末端的情况。}
   \label{fig:task}
 \end{figure}
 
@@ -56,24 +56,32 @@
     F_y
   \end{bmatrix}.
 \end{equation}
-而三自由度机械臂可测得三个关节力矩，因此该问题是一个带冗余约束的二维力估计问题。核心思想是：末端外力会通过机械臂运动学雅可比矩阵在关节空间产生等效力矩，利用该映射的逆问题即可估计外力。
+而三自由度机械臂可测得三个关节力矩，因此该问题是一个带冗余约束的二维力估计问题。
+核心思想是：末端外力会通过机械臂运动学雅可比矩阵在关节空间产生等效力矩，利用该映射的逆问题即可估计外力。
 
-\section{两篇论文对本设计的启发}
+\section{两篇论文的启发}
 
 \subsection{内在触觉与外力估计}
 
-Iskandar 等人在 \textit{Intrinsic sense of touch for intuitive physical human-robot interaction} 中提出，机器人可以不依赖外部触觉皮肤，而利用高分辨率关节力/力矩传感和动力学观测器形成 ``内在触觉''。该论文的关键思想是：外部接触力或外部接触力矩会在机器人广义坐标中表现为广义外力。若接触雅可比为 $J_c(\bm q)$，外部接触广义力可写为
+Iskandar 等人在 \textit{Intrinsic sense of touch for intuitive physical human-robot interaction} 中提出，
+机器人可以不依赖外部触觉皮肤，而利用高分辨率关节力/力矩传感和动力学观测器形成内在触觉。
+该论文的关键思想是：外部接触力或外部接触力矩会在机器人广义坐标中表现为广义外力。若接触雅可比为 $J_c(\bm q)$，
+外部接触广义力可写为
 \begin{equation}
   \bm \tau_{ext} = J_c(\bm q)^T \bm F_{ext}.
   \label{eq:paper_mapping}
 \end{equation}
 当机器人结构上存在冗余力/力矩传感信息时，还可以进一步定位接触点、提取触摸轨迹、识别触摸符号等。
 
-本文任务比该论文中的完整触觉识别问题更简单：接触点已经固定在末端，不需要在机器人表面搜索接触位置。因此式 \eqref{eq:paper_mapping} 中的 $J_c$ 可直接取为末端平移雅可比 $J(\bm q)$，问题变为根据关节力矩残差反推 $\bm F_e$。
+本文任务比该论文中的完整触觉识别问题更简单：接触点已经固定在末端，不需要在机器人表面搜索接触位置。
+因此式 \eqref{eq:paper_mapping} 中的 $J_c$ 可直接取为末端平移雅可比 $J(\bm q)$，
+问题变为根据关节力矩残差反推 $\bm F_e$。
 
 \subsection{外力作为交互信号}
 
-Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated Command Tracking and Force Compliance in Humanoid Locomotion} 中指出，外力不应只被视为干扰或扰动。在人机交互场景中，持续外力也可以表示人的引导意图，因此机器人需要在命令跟踪和外力柔顺之间进行权衡。
+Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated Command Tracking and Force Compliance in Humanoid Locomotion} 中指出，
+外力不应只被视为干扰或扰动。在人机交互场景中，持续外力也可以表示人的引导意图，
+因此机器人需要在命令跟踪和外力柔顺之间进行权衡。
 
 这对本文的意义是：外力估计并不是孤立的感知任务。若能稳定获得 $\hat{\bm F}_e$，该估计量可进一步进入柔顺控制律，例如导纳控制
 \begin{equation}
@@ -115,7 +123,8 @@ Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated 
   \right],
   \label{eq:residual}
 \end{equation}
-其中 $M$ 为惯性矩阵，$C$ 为科氏和离心项，$\bm g$ 为重力项。$\bm\tau_{res}$ 即外部作用造成的关节力矩残差。本文仿真中由于忽略自身动力学，取
+其中 $M$ 为惯性矩阵，$C$ 为科氏和离心项，$\bm g$ 为重力项。$\bm\tau_{res}$ 即外部作用造成的关节力矩残差。
+本文仿真中由于忽略自身动力学，取
 \begin{equation}
   \bm\tau_{res} = \bm\tau_{meas}.
 \end{equation}
@@ -206,7 +215,8 @@ Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated 
 \begin{equation}
   \bm\tau_{res}=J(\bm q)^T\bm F_e+\bm\epsilon,
 \end{equation}
-其中 $\bm\epsilon$ 表示建模误差和测量噪声。由于 $\bm\tau_{res}\in\mathbb R^3$，而 $\bm F_e\in\mathbb R^2$，式 \eqref{eq:tau_jtf} 是 3 个方程估计 2 个未知量。可定义正则化最小二乘问题：
+其中 $\bm\epsilon$ 表示建模误差和测量噪声。由于 $\bm\tau_{res}\in\mathbb R^3$，而 $\bm F_e\in\mathbb R^2$，
+式 \eqref{eq:tau_jtf} 是 3 个方程估计 2 个未知量。可定义正则化最小二乘问题：
 \begin{equation}
   \hat{\bm F}_e
   =
@@ -263,7 +273,8 @@ Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated 
 \begin{equation}
   \operatorname{rank}J(\bm q)=2.
 \end{equation}
-此时 $JJ^T$ 为正定矩阵，忽略噪声和阻尼时可精确恢复外力。若机械臂位于奇异构型，例如三连杆几乎完全伸直，则 $J$ 的某个奇异值接近 0，某些方向的末端外力对关节力矩的影响很弱。此时估计会对噪声敏感，误差会被放大。
+此时 $JJ^T$ 为正定矩阵，忽略噪声和阻尼时可精确恢复外力。若机械臂位于奇异构型，例如三连杆几乎完全伸直，
+则 $J$ 的某个奇异值接近 0，某些方向的末端外力对关节力矩的影响很弱。此时估计会对噪声敏感，误差会被放大。
 
 实际实现中可以用条件数
 \begin{equation}
@@ -285,7 +296,8 @@ Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated 
   =
   (JJ^T)^{-1}J\bm\epsilon.
 \end{equation}
-该式说明，关节力矩噪声会通过 $(JJ^T)^{-1}J$ 映射到外力估计误差。当 $J$ 接近奇异时，$(JJ^T)^{-1}$ 的元素可能很大，因此力估计对噪声更加敏感。
+该式说明，关节力矩噪声会通过 $(JJ^T)^{-1}J$ 映射到外力估计误差。当 $J$ 接近奇异时，$(JJ^T)^{-1}$ 的元素可能很大，
+因此力估计对噪声更加敏感。
 
 \section{算法实现}
 
@@ -301,7 +313,8 @@ Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated 
 算法流程可概括如下：
 \begin{enumerate}
   \item 输入当前关节角 $\bm q$ 和测得关节力矩 $\bm\tau_{meas}$；
-  \item 若考虑完整动力学，根据式 \eqref{eq:residual} 计算关节力矩残差 $\bm\tau_{res}$；本文简化仿真中直接令 $\bm\tau_{res}=\bm\tau_{meas}$；
+  \item 若考虑完整动力学，根据式 \eqref{eq:residual} 计算关节力矩残差 $\bm\tau_{res}$；
+  本文简化仿真中直接令 $\bm\tau_{res}=\bm\tau_{meas}$；
   \item 由正运动学计算末端雅可比 $J(\bm q)$；
   \item 检查 $\operatorname{rank}J$ 或条件数 $\kappa(J)$，判断当前构型是否适合估计；
   \item 使用式 \eqref{eq:estimator} 计算 $\hat{\bm F}_e$；
@@ -363,7 +376,8 @@ Monte Carlo 仿真参数如表 \ref{tab:sim_params} 所示。
 
 \section{仿真结果与分析}
 
-图 \ref{fig:example} 给出某一固定构型下的估计示例。红色箭头为真实末端外力，绿色箭头为根据带噪声关节力矩估计得到的外力。二者几乎重合，说明在该构型下估计方向和大小都比较准确。
+图 \ref{fig:example} 给出某一固定构型下的估计示例。红色箭头为真实末端外力，绿色箭头为根据带噪声关节力矩估计得到的外力。
+二者几乎重合，说明在该构型下估计方向和大小都比较准确。
 
 \begin{figure}[H]
   \centering
@@ -372,7 +386,8 @@ Monte Carlo 仿真参数如表 \ref{tab:sim_params} 所示。
   \label{fig:example}
 \end{figure}
 
-图 \ref{fig:errors} 展示了 5000 次随机试验的统计结果。左图横轴为真实外力大小，纵轴为估计外力大小；散点集中在对角线附近，说明估计大小与真实值吻合。右图为外力向量误差范数的直方图，大部分试验的误差集中在较小范围内。
+图 \ref{fig:errors} 展示了 5000 次随机试验的统计结果。左图横轴为真实外力大小，纵轴为估计外力大小；
+散点集中在对角线附近，说明估计大小与真实值吻合。右图为外力向量误差范数的直方图，大部分试验的误差集中在较小范围内。
 
 \begin{figure}[H]
   \centering
@@ -404,7 +419,8 @@ Monte Carlo 仿真参数如表 \ref{tab:sim_params} 所示。
   \end{tabular}
 \end{table}
 
-从结果可以看出，在外力大小为 $5$ 到 $35\,\mathrm{N}$ 的范围内，即使关节力矩加入标准差 $0.03\,\mathrm{N\cdot m}$ 的噪声，估计误差仍然较小。这是因为：
+从结果可以看出，在外力大小为 $5$ 到 $35\,\mathrm{N}$ 的范围内，即使关节力矩加入标准差 $0.03\,\mathrm{N\cdot m}$ 的噪声，
+估计误差仍然较小。这是因为：
 \begin{enumerate}
   \item 接触点已知为末端，避免了接触位置和外力同时估计导致的不可辨识问题；
   \item 三个关节力矩对二维外力形成冗余观测，最小二乘能够一定程度上抑制噪声；
@@ -425,14 +441,17 @@ Monte Carlo 仿真参数如表 \ref{tab:sim_params} 所示。
 
 \section{结论}
 
-本文针对三自由度平面机械臂末端外力估计问题，建立了从末端外力到关节力矩的映射关系，并基于正则化最小二乘给出了外力大小和方向的估计算法。核心公式为
+本文针对三自由度平面机械臂末端外力估计问题，建立了从末端外力到关节力矩的映射关系，
+并基于正则化最小二乘给出了外力大小和方向的估计算法。核心公式为
 \begin{equation}
   \hat{\bm F}_e
   =
   \left[J(\bm q)J(\bm q)^T+\lambda I_2\right]^{-1}
   J(\bm q)\bm\tau_{res}.
 \end{equation}
-仿真结果表明，在接触点固定为末端、构型非奇异、关节力矩噪声较小的情况下，该方法可以准确估计二维末端外力。该算法可以看作 Iskandar 等内在触觉框架在已知末端接触点情况下的简化实现；同时，其输出可作为后续柔顺控制输入，与 Leng 等关于外力顺应交互的思想相衔接。
+仿真结果表明，在接触点固定为末端、构型非奇异、关节力矩噪声较小的情况下，该方法可以准确估计二维末端外力。
+该算法可以看作 Iskandar 等内在触觉框架在已知末端接触点情况下的简化实现；
+同时，其输出可作为后续柔顺控制输入，与 Leng 等关于外力顺应交互的思想相衔接。
 
 \begin{thebibliography}{9}
 

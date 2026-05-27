@@ -1,10 +1,11 @@
 # Fdb version 4
-["xdvipdfmx"] 1779847842.56142 "task1_report.xdv" "task1_report.pdf" "task1_report" 1779847844.31324 0
-  "task1_report.xdv" 1779847842.38092 100716 52cb621ea29854530743abaa0e0aaafc "xelatex"
+["xdvipdfmx"] 1779848697.20307 "task1_report.xdv" "task1_report.pdf" "task1_report" 1779848698.12177 0
+  "task1_report.xdv" 1779848697.132 100484 62da19dff62f6074789505298ce753ae "xelatex"
   (generated)
   "task1_report.pdf"
   (rewritten before read)
-["xelatex"] 1779847838.94257 "task1_report.tex" "task1_report.xdv" "task1_report" 1779847844.30914 0
+["xelatex"] 1779848695.64021 "/Users/apple/Desktop/code/python/robot3/task1_report.tex" "task1_report.xdv" "task1_report" 1779848698.12004 0
+  "/Users/apple/Desktop/code/python/robot3/task1_report.tex" 1779848695.34347 18416 fcdba9e7c5cb85924b5d7a7935aa80c4 ""
   "/usr/local/texlive/2024/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/local/texlive/2024/texmf-dist/fonts/tfm/adobe/zapfding/pzdr.tfm" 1136768653 1528 f853c4d1b4e0550255e02831fdc8496f ""
   "/usr/local/texlive/2024/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy7.tfm" 1246382020 1120 7f9f170e8aa57527ad6c49feafd45d54 ""
@@ -122,9 +123,9 @@
   "/usr/local/texlive/2024/texmf.cnf" 1710266656 577 e590dabc9e28c5b61546e15f63eebcdf ""
   "task1_force_estimation_errors.png" 1779847127.61748 84042 8862d6f22a9d4bd5d1558249d4a133be ""
   "task1_force_estimation_example.png" 1779847127.23266 57569 79818649dd0bc381bcfd37dce0caf869 ""
-  "task1_report.aux" 1779847842.37628 4644 a54adb08817019bf7e7271a096e9eac6 "xelatex"
-  "task1_report.out" 1779847842.37946 2094 34827d63e94cb3d3bb2c06c7c2ff374d "xelatex"
-  "task1_report.tex" 1779847831.9442 18418 47d460a0cd851f664510c5ab6e849826 ""
+  "task1_report.aux" 1779848697.13083 4620 7f8ee32f969ce08dbc195a66886688e1 "xelatex"
+  "task1_report.out" 1779848697.1317 2062 d99b49ec16b2f6947e5d88c372318196 "xelatex"
+  "task1_report.tex" 1779848695.34347 18416 fcdba9e7c5cb85924b5d7a7935aa80c4 ""
   "taskfigure.png" 1779846684.98077 61604 ead74691b03723fcf0b5f1c312d4cc9a ""
   (generated)
   "task1_report.aux"
