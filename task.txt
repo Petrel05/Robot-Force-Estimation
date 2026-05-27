@@ -1,0 +1,14 @@
+阅读两篇⽂章（已在同一目录下）：
+1. Intrinsic sense of touch for intuitive physical human-robot interaction, Science 
+Robotics, 2024
+2. Preference-Conditioned Multi-Objective RL for Integrated Command Tracking 
+and Force Compliance in Humanoid Locomotion
+理解后，完成如下3⾃由机器⼈的外⼒估计的算法原理设计。其中机器⼈的杆件长度、质⼼等属性，可以根据⾃⼰的⽅法做限定和简化（例如连杆质量为0）。
+有如下任务：
+1）外⼒Fe(红⾊箭头)作⽤于机械臂的末端，⼤⼩和⽅向不定，需要算法在已知关节⼒矩τ的情况下，估计Fe的⼤⼩和⽅向。
+2）外⼒F*（绿⾊箭头）作⽤的位置不确定，需要讨论是否能估计F*的⼤⼩、⽅向和作⽤位置？如果能，需要给出算法。如果F*的⼤⼩、⽅向和作⽤位置不
+能全部估计，可以估计哪些部分？（这个任务不用管）
+构型可以参考taskfigure.png
+
+需要给出情况1）估计的原理、实现⽅法和仿真结果。
+

@@ -1,0 +1,451 @@
+\documentclass[UTF8,a4paper,12pt,fontset=fandol]{ctexart}
+
+\usepackage{amsmath,amssymb,bm}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.6cm,bottom=2.6cm}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+\setlist{itemsep=0.2em,topsep=0.4em}
+
+\title{\bfseries 三自由度平面机械臂末端外力估计算法设计与仿真}
+\author{ }
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+本文针对题目中的任务 1，即外力 $F_e$ 作用于三自由度平面机械臂末端、大小和方向未知、关节力矩 $\bm{\tau}$ 已知的场景，设计一种基于关节力矩残差和末端雅可比矩阵的外力估计算法。方法参考了 Iskandar 等关于机器人内在触觉的思想：外部接触力可以通过接触雅可比映射为广义关节力矩；当接触点已知为末端时，该问题退化为由 $\bm{\tau}_{ext}=J(\bm q)^T\bm F_e$ 反解二维末端力。本文进一步结合 Leng 等关于外力柔顺交互的观点，说明估计出的外力不仅可用于碰撞检测，也可作为后续柔顺控制或导纳控制的输入。仿真采用准静态、连杆质量忽略的三自由度平面模型，在随机非奇异构型和带噪声关节力矩下进行 5000 次 Monte Carlo 实验。结果显示，外力向量均方根误差为 $0.1452\,\mathrm{N}$，力大小平均绝对误差为 $0.0674\,\mathrm{N}$，方向平均误差为 $0.2530^\circ$，验证了在末端接触点已知且雅可比条件良好时，该算法可以准确估计外力大小和方向。
+\end{abstract}
+
+\section{问题描述}
+
+题目给定如图 \ref{fig:task} 所示的三自由度平面串联机械臂。机械臂由三个转动关节和三段连杆组成，关节力矩分别为 $\tau_1,\tau_2,\tau_3$。任务 1 要求考虑红色箭头所示的末端外力 $F_e$：
+\begin{itemize}
+  \item 外力作用点固定在机械臂末端；
+  \item 外力大小未知；
+  \item 外力方向未知；
+  \item 已知当前关节力矩 $\bm{\tau}$；
+  \item 需要估计 $F_e$ 的大小和方向，并给出原理、实现方法和仿真结果。
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.58\textwidth]{taskfigure.png}
+  \caption{题目给定的三自由度平面机械臂示意图。本文仅处理红色箭头 $F_e$ 作用于末端的情况。}
+  \label{fig:task}
+\end{figure}
+
+由于任务 1 中接触点已知为末端，因此未知量只有二维外力
+\begin{equation}
+  \bm F_e =
+  \begin{bmatrix}
+    F_x\\
+    F_y
+  \end{bmatrix}.
+\end{equation}
+而三自由度机械臂可测得三个关节力矩，因此该问题是一个带冗余约束的二维力估计问题。核心思想是：末端外力会通过机械臂运动学雅可比矩阵在关节空间产生等效力矩，利用该映射的逆问题即可估计外力。
+
+\section{两篇论文对本设计的启发}
+
+\subsection{内在触觉与外力估计}
+
+Iskandar 等人在 \textit{Intrinsic sense of touch for intuitive physical human-robot interaction} 中提出，机器人可以不依赖外部触觉皮肤，而利用高分辨率关节力/力矩传感和动力学观测器形成 ``内在触觉''。该论文的关键思想是：外部接触力或外部接触力矩会在机器人广义坐标中表现为广义外力。若接触雅可比为 $J_c(\bm q)$，外部接触广义力可写为
+\begin{equation}
+  \bm \tau_{ext} = J_c(\bm q)^T \bm F_{ext}.
+  \label{eq:paper_mapping}
+\end{equation}
+当机器人结构上存在冗余力/力矩传感信息时，还可以进一步定位接触点、提取触摸轨迹、识别触摸符号等。
+
+本文任务比该论文中的完整触觉识别问题更简单：接触点已经固定在末端，不需要在机器人表面搜索接触位置。因此式 \eqref{eq:paper_mapping} 中的 $J_c$ 可直接取为末端平移雅可比 $J(\bm q)$，问题变为根据关节力矩残差反推 $\bm F_e$。
+
+\subsection{外力作为交互信号}
+
+Leng 等人在 \textit{Preference-Conditioned Multi-Objective RL for Integrated Command Tracking and Force Compliance in Humanoid Locomotion} 中指出，外力不应只被视为干扰或扰动。在人机交互场景中，持续外力也可以表示人的引导意图，因此机器人需要在命令跟踪和外力柔顺之间进行权衡。
+
+这对本文的意义是：外力估计并不是孤立的感知任务。若能稳定获得 $\hat{\bm F}_e$，该估计量可进一步进入柔顺控制律，例如导纳控制
+\begin{equation}
+  M_d \ddot{\bm x}_d + B_d \dot{\bm x}_d + K_d \bm x_d = \hat{\bm F}_e,
+\end{equation}
+或阻抗控制中的外力反馈项。本文只完成估计部分，但保留了面向后续柔顺交互的接口。
+
+\section{机械臂模型}
+
+\subsection{简化假设}
+
+为突出任务 1 的算法原理，本文采用如下假设：
+\begin{enumerate}
+  \item 机械臂为平面三转动关节机械臂，即 3R manipulator；
+  \item 三段连杆长度分别为
+  \begin{equation}
+    l_1=0.55\,\mathrm{m},\quad
+    l_2=0.45\,\mathrm{m},\quad
+    l_3=0.25\,\mathrm{m};
+  \end{equation}
+  \item 连杆质量、转动惯量和重力影响在仿真中忽略，即采用准静态无重力模型；
+  \item 关节角 $\bm q$ 可由编码器准确获得；
+  \item 关节力矩 $\bm\tau$ 已知，但存在小幅测量噪声；
+  \item 外力仅作用于末端，不考虑其他未知接触点。
+\end{enumerate}
+
+在真实机器人上，连杆质量、惯量和重力通常不可忽略。此时不能直接把测得力矩 $\bm\tau_{meas}$ 全部归因于外力，而应先减去模型力矩：
+\begin{equation}
+  \bm\tau_{res}
+  =
+  \bm\tau_{meas}
+  -
+  \left[
+    M(\bm q)\ddot{\bm q}
+    +
+    C(\bm q,\dot{\bm q})\dot{\bm q}
+    +
+    \bm g(\bm q)
+  \right],
+  \label{eq:residual}
+\end{equation}
+其中 $M$ 为惯性矩阵，$C$ 为科氏和离心项，$\bm g$ 为重力项。$\bm\tau_{res}$ 即外部作用造成的关节力矩残差。本文仿真中由于忽略自身动力学，取
+\begin{equation}
+  \bm\tau_{res} = \bm\tau_{meas}.
+\end{equation}
+
+\subsection{正运动学}
+
+定义关节角向量
+\begin{equation}
+  \bm q =
+  \begin{bmatrix}
+    q_1 & q_2 & q_3
+  \end{bmatrix}^T,
+\end{equation}
+并令
+\begin{equation}
+  \theta_1 = q_1,\quad
+  \theta_2 = q_1+q_2,\quad
+  \theta_3 = q_1+q_2+q_3.
+\end{equation}
+末端位置 $\bm p_e=[x_e,y_e]^T$ 为
+\begin{align}
+  x_e &= l_1\cos\theta_1 + l_2\cos\theta_2 + l_3\cos\theta_3,\\
+  y_e &= l_1\sin\theta_1 + l_2\sin\theta_2 + l_3\sin\theta_3.
+\end{align}
+
+\subsection{末端雅可比矩阵}
+
+由 $\dot{\bm p}_e=J(\bm q)\dot{\bm q}$ 得到末端平移雅可比矩阵
+\begin{equation}
+  J(\bm q)=
+  \begin{bmatrix}
+    \dfrac{\partial x_e}{\partial q_1} &
+    \dfrac{\partial x_e}{\partial q_2} &
+    \dfrac{\partial x_e}{\partial q_3}\\[0.7em]
+    \dfrac{\partial y_e}{\partial q_1} &
+    \dfrac{\partial y_e}{\partial q_2} &
+    \dfrac{\partial y_e}{\partial q_3}
+  \end{bmatrix}.
+\end{equation}
+具体展开为
+\begin{equation}
+  J(\bm q)=
+  \begin{bmatrix}
+    -l_1\sin\theta_1-l_2\sin\theta_2-l_3\sin\theta_3 &
+    -l_2\sin\theta_2-l_3\sin\theta_3 &
+    -l_3\sin\theta_3\\
+    l_1\cos\theta_1+l_2\cos\theta_2+l_3\cos\theta_3 &
+    l_2\cos\theta_2+l_3\cos\theta_3 &
+    l_3\cos\theta_3
+  \end{bmatrix}.
+  \label{eq:jacobian}
+\end{equation}
+
+\section{外力估计原理}
+
+\subsection{虚功原理推导}
+
+末端外力 $\bm F_e$ 在一个微小末端位移 $\delta \bm p_e$ 上做的虚功为
+\begin{equation}
+  \delta W_x = \bm F_e^T \delta \bm p_e.
+\end{equation}
+而关节力矩 $\bm\tau_{ext}$ 在微小关节位移 $\delta \bm q$ 上做的虚功为
+\begin{equation}
+  \delta W_q = \bm\tau_{ext}^T \delta \bm q.
+\end{equation}
+由微分运动学
+\begin{equation}
+  \delta \bm p_e = J(\bm q)\delta \bm q,
+\end{equation}
+得到
+\begin{equation}
+  \delta W_x
+  =
+  \bm F_e^T J(\bm q)\delta \bm q
+  =
+  \left[J(\bm q)^T\bm F_e\right]^T\delta \bm q.
+\end{equation}
+根据虚功等价，任意 $\delta\bm q$ 下均有 $\delta W_x=\delta W_q$，因此
+\begin{equation}
+  \bm\tau_{ext}=J(\bm q)^T\bm F_e.
+  \label{eq:tau_jtf}
+\end{equation}
+这就是由末端外力到关节力矩的基本映射。
+
+\subsection{最小二乘反解}
+
+实际中测得的关节力矩残差含有噪声，记为
+\begin{equation}
+  \bm\tau_{res}=J(\bm q)^T\bm F_e+\bm\epsilon,
+\end{equation}
+其中 $\bm\epsilon$ 表示建模误差和测量噪声。由于 $\bm\tau_{res}\in\mathbb R^3$，而 $\bm F_e\in\mathbb R^2$，式 \eqref{eq:tau_jtf} 是 3 个方程估计 2 个未知量。可定义正则化最小二乘问题：
+\begin{equation}
+  \hat{\bm F}_e
+  =
+  \arg\min_{\bm F\in\mathbb R^2}
+  \left\|J(\bm q)^T\bm F-\bm\tau_{res}\right\|_2^2
+  +
+  \lambda\|\bm F\|_2^2,
+  \label{eq:ridge_problem}
+\end{equation}
+其中 $\lambda>0$ 为阻尼因子，用于改善奇异附近的数值稳定性。
+
+对式 \eqref{eq:ridge_problem} 求导并令梯度为零：
+\begin{align}
+  \frac{\partial}{\partial \bm F}
+  \left[
+    \left(J^T\bm F-\bm\tau_{res}\right)^T
+    \left(J^T\bm F-\bm\tau_{res}\right)
+    +
+    \lambda\bm F^T\bm F
+  \right]
+  &=0,\\
+  2J\left(J^T\bm F-\bm\tau_{res}\right)+2\lambda\bm F&=0.
+\end{align}
+整理得到
+\begin{equation}
+  \left[JJ^T+\lambda I_2\right]\hat{\bm F}_e
+  =
+  J\bm\tau_{res}.
+\end{equation}
+因此闭式估计器为
+\begin{equation}
+  \boxed{
+  \hat{\bm F}_e
+  =
+  \left[J(\bm q)J(\bm q)^T+\lambda I_2\right]^{-1}
+  J(\bm q)\bm\tau_{res}
+  }.
+  \label{eq:estimator}
+\end{equation}
+
+得到 $\hat{\bm F}_e=[\hat F_x,\hat F_y]^T$ 后，其大小和方向为
+\begin{align}
+  \left|\hat{\bm F}_e\right|
+  &=\sqrt{\hat F_x^2+\hat F_y^2},\\
+  \hat\alpha
+  &=\operatorname{atan2}(\hat F_y,\hat F_x).
+\end{align}
+
+\section{可观测性与误差分析}
+
+\subsection{可观测性条件}
+
+若想从关节力矩中唯一估计二维末端外力，需要矩阵 $J(\bm q)$ 满行秩：
+\begin{equation}
+  \operatorname{rank}J(\bm q)=2.
+\end{equation}
+此时 $JJ^T$ 为正定矩阵，忽略噪声和阻尼时可精确恢复外力。若机械臂位于奇异构型，例如三连杆几乎完全伸直，则 $J$ 的某个奇异值接近 0，某些方向的末端外力对关节力矩的影响很弱。此时估计会对噪声敏感，误差会被放大。
+
+实际实现中可以用条件数
+\begin{equation}
+  \kappa(J)=\frac{\sigma_{\max}(J)}{\sigma_{\min}(J)}
+\end{equation}
+评估当前估计可信度。当 $\kappa(J)$ 较大时，应增大阻尼 $\lambda$，或降低该时刻估计值在控制器中的权重。
+
+\subsection{噪声传播}
+
+若
+\begin{equation}
+  \bm\tau_{res}=J^T\bm F_e+\bm\epsilon,
+\end{equation}
+且暂时忽略阻尼，则估计误差近似为
+\begin{equation}
+  \Delta\bm F
+  =
+  \hat{\bm F}_e-\bm F_e
+  =
+  (JJ^T)^{-1}J\bm\epsilon.
+\end{equation}
+该式说明，关节力矩噪声会通过 $(JJ^T)^{-1}J$ 映射到外力估计误差。当 $J$ 接近奇异时，$(JJ^T)^{-1}$ 的元素可能很大，因此力估计对噪声更加敏感。
+
+\section{算法实现}
+
+本文实现文件为 \texttt{force\_estimation\_task1.py}。核心函数包括：
+\begin{itemize}
+  \item \texttt{forward\_kinematics(q)}：计算末端位置；
+  \item \texttt{jacobian(q)}：根据式 \eqref{eq:jacobian} 计算 $2\times3$ 雅可比矩阵；
+  \item \texttt{estimate\_force(q, tau\_residual, arm, damping)}：根据式 \eqref{eq:estimator} 估计外力；
+  \item \texttt{run\_monte\_carlo()}：执行随机构型和随机外力下的统计仿真；
+  \item \texttt{save\_figures()}：生成示例图和误差统计图。
+\end{itemize}
+
+算法流程可概括如下：
+\begin{enumerate}
+  \item 输入当前关节角 $\bm q$ 和测得关节力矩 $\bm\tau_{meas}$；
+  \item 若考虑完整动力学，根据式 \eqref{eq:residual} 计算关节力矩残差 $\bm\tau_{res}$；本文简化仿真中直接令 $\bm\tau_{res}=\bm\tau_{meas}$；
+  \item 由正运动学计算末端雅可比 $J(\bm q)$；
+  \item 检查 $\operatorname{rank}J$ 或条件数 $\kappa(J)$，判断当前构型是否适合估计；
+  \item 使用式 \eqref{eq:estimator} 计算 $\hat{\bm F}_e$；
+  \item 输出外力大小 $|\hat{\bm F}_e|$ 和方向角 $\hat\alpha$。
+\end{enumerate}
+
+\section{仿真实验设计}
+
+\subsection{仿真参数}
+
+Monte Carlo 仿真参数如表 \ref{tab:sim_params} 所示。
+
+\begin{table}[H]
+  \centering
+  \caption{仿真参数}
+  \label{tab:sim_params}
+  \begin{tabular}{ll}
+    \toprule
+    参数 & 数值或说明\\
+    \midrule
+    连杆长度 & $l_1=0.55\,\mathrm{m}$，$l_2=0.45\,\mathrm{m}$，$l_3=0.25\,\mathrm{m}$\\
+    机械臂模型 & 平面 3R，准静态，忽略连杆质量和重力\\
+    试验次数 & 5000\\
+    外力大小范围 & $5$ 到 $35\,\mathrm{N}$\\
+    外力方向范围 & $-\pi$ 到 $\pi$\\
+    关节力矩噪声 & 零均值高斯噪声，标准差 $0.03\,\mathrm{N\cdot m}$\\
+    阻尼因子 & $\lambda=10^{-6}$\\
+    构型筛选 & 仅保留雅可比条件数小于 30 的构型\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{数据生成方法}
+
+每次试验中，首先随机采样一个非奇异构型 $\bm q$。然后随机生成真实末端外力：
+\begin{equation}
+  \bm F_e
+  =
+  r
+  \begin{bmatrix}
+    \cos\alpha\\
+    \sin\alpha
+  \end{bmatrix},
+  \quad
+  r\sim U(5,35),\quad
+  \alpha\sim U(-\pi,\pi).
+\end{equation}
+根据外力到关节力矩的映射生成无噪声力矩：
+\begin{equation}
+  \bm\tau_{clean}=J(\bm q)^T\bm F_e.
+\end{equation}
+再叠加力矩测量噪声：
+\begin{equation}
+  \bm\tau_{meas}=\bm\tau_{clean}+\bm\epsilon,
+  \quad
+  \epsilon_i\sim\mathcal N(0,0.03^2).
+\end{equation}
+最后使用式 \eqref{eq:estimator} 得到估计外力 $\hat{\bm F}_e$，并统计误差。
+
+\section{仿真结果与分析}
+
+图 \ref{fig:example} 给出某一固定构型下的估计示例。红色箭头为真实末端外力，绿色箭头为根据带噪声关节力矩估计得到的外力。二者几乎重合，说明在该构型下估计方向和大小都比较准确。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.76\textwidth]{task1_force_estimation_example.png}
+  \caption{单次末端外力估计示例。红色为真实外力，绿色为估计外力。}
+  \label{fig:example}
+\end{figure}
+
+图 \ref{fig:errors} 展示了 5000 次随机试验的统计结果。左图横轴为真实外力大小，纵轴为估计外力大小；散点集中在对角线附近，说明估计大小与真实值吻合。右图为外力向量误差范数的直方图，大部分试验的误差集中在较小范围内。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{task1_force_estimation_errors.png}
+  \caption{Monte Carlo 外力估计误差统计。左：真实力大小与估计力大小对比；右：外力向量误差分布。}
+  \label{fig:errors}
+\end{figure}
+
+定量结果如表 \ref{tab:results} 所示。
+
+\begin{table}[H]
+  \centering
+  \caption{5000 次 Monte Carlo 仿真统计结果}
+  \label{tab:results}
+  \begin{tabular}{lc}
+    \toprule
+    指标 & 数值\\
+    \midrule
+    外力向量 RMSE & $0.1452\,\mathrm{N}$\\
+    $F_x$ RMSE & $0.1137\,\mathrm{N}$\\
+    $F_y$ RMSE & $0.0902\,\mathrm{N}$\\
+    外力大小平均绝对误差 & $0.0674\,\mathrm{N}$\\
+    外力方向平均误差 & $0.2530^\circ$\\
+    外力方向误差 95 分位数 & $0.9219^\circ$\\
+    拟合后平均关节力矩残差 & $0.023664\,\mathrm{N\cdot m}$\\
+    平均雅可比条件数 & $5.4687$\\
+    雅可比条件数 95 分位数 & $12.7930$\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+从结果可以看出，在外力大小为 $5$ 到 $35\,\mathrm{N}$ 的范围内，即使关节力矩加入标准差 $0.03\,\mathrm{N\cdot m}$ 的噪声，估计误差仍然较小。这是因为：
+\begin{enumerate}
+  \item 接触点已知为末端，避免了接触位置和外力同时估计导致的不可辨识问题；
+  \item 三个关节力矩对二维外力形成冗余观测，最小二乘能够一定程度上抑制噪声；
+  \item 仿真中剔除了严重奇异构型，雅可比条件数整体较好；
+  \item 正则化项提高了数值稳定性。
+\end{enumerate}
+
+\section{局限性与真实系统扩展}
+
+本文仿真验证的是任务 1 的基础版本。若迁移到真实机械臂，需要进一步考虑如下因素：
+\begin{itemize}
+  \item \textbf{动力学补偿：}真实系统中必须从测得力矩中扣除惯性、科氏/离心和重力项，否则外力估计会包含机器人自身运动造成的力矩。
+  \item \textbf{摩擦与传动误差：}减速器摩擦、关节静摩擦和电机力矩常数误差会引入低速偏差，可通过离线辨识或在线观测器补偿。
+  \item \textbf{奇异构型：}当雅可比接近奇异时，应增大阻尼或降低估计可信度，避免把噪声放大为虚假的大外力。
+  \item \textbf{动态接触：}若外力快速变化，可以在估计前对 $\bm\tau_{res}$ 做低通滤波，或使用动量观测器获得更平滑的外部力矩估计。
+  \item \textbf{控制闭环：}估计出的 $\hat{\bm F}_e$ 可作为导纳控制、阻抗控制或柔顺策略输入，使机器人在受到人为推拉时表现出类似 Leng 等论文中讨论的顺应行为。
+\end{itemize}
+
+\section{结论}
+
+本文针对三自由度平面机械臂末端外力估计问题，建立了从末端外力到关节力矩的映射关系，并基于正则化最小二乘给出了外力大小和方向的估计算法。核心公式为
+\begin{equation}
+  \hat{\bm F}_e
+  =
+  \left[J(\bm q)J(\bm q)^T+\lambda I_2\right]^{-1}
+  J(\bm q)\bm\tau_{res}.
+\end{equation}
+仿真结果表明，在接触点固定为末端、构型非奇异、关节力矩噪声较小的情况下，该方法可以准确估计二维末端外力。该算法可以看作 Iskandar 等内在触觉框架在已知末端接触点情况下的简化实现；同时，其输出可作为后续柔顺控制输入，与 Leng 等关于外力顺应交互的思想相衔接。
+
+\begin{thebibliography}{9}
+
+\bibitem{iskandar2024}
+M. Iskandar, A. Albu-Schaffer, and A. Dietrich,
+\textit{Intrinsic sense of touch for intuitive physical human-robot interaction},
+Science Robotics, 2024.
+
+\bibitem{leng2025}
+T. Leng, Y. Wang, T. Zheng, C. Luo, and M. Zhao,
+\textit{Preference-Conditioned Multi-Objective RL for Integrated Command Tracking and Force Compliance in Humanoid Locomotion},
+arXiv preprint, 2025.
+
+\end{thebibliography}
+
+\end{document}

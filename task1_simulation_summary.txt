@@ -1,0 +1,13 @@
+Task 1 Monte Carlo force-estimation summary
+Assumptions: planar 3R arm, massless/quasi-static links, tau_residual = J(q)^T Fe + noise.
+Trials: 5000
+Torque noise std: 0.03 N*m
+Vector force RMSE: 0.1452 N
+Fx RMSE: 0.1137 N
+Fy RMSE: 0.0902 N
+Magnitude MAE: 0.0674 N
+Direction MAE: 0.2530 deg
+Direction 95th percentile error: 0.9219 deg
+Mean torque residual after fitting: 0.023664 N*m
+Mean Jacobian condition number: 5.4687
+95th percentile Jacobian condition number: 12.7930
